@@ -17,10 +17,21 @@ import { purchaseTiming, purchaseTimingLabel } from '@/lib/purchase-timing';
 
 const priceText = (item: Item) => item.current_price == null ? '価格未取得' : formatYen(item.current_price);
 
-// 失敗の文面は親が持つ。一部の店だけ消えて商品の形が変わり、この部品が外れても消さないため。
-export default function ProductDetails({ product, groups, categories, error, onError: setError, onReload, onDelete, onDate }: {
-  product: ReviewProduct; groups: ComparisonGroup[]; categories: Category[]; error: string; onError: (message: string) => void;
+interface PanelProps {
+  groups: ComparisonGroup[]; categories: Category[];
   onReload: () => Promise<void>; onDelete: (id: number) => void; onDate: (item: Item, trigger: HTMLButtonElement) => void;
+}
+
+// 失敗の文面は、開いたパネル1回ごとに持つ（呼び出し側が開くたびに key を変える）。
+// 一部の店だけ消えて商品の形が変わっても同じパネルに残し、閉じた後に届いた古い結果は別の商品へ出さない。
+export default function ProductDetails({ product, ...panel }: PanelProps & { product: ReviewProduct | undefined }) {
+  const [error, setError] = useState('');
+  return product ? <Details key={product.key} product={product} error={error} onError={setError} {...panel} />
+    : <>{error && <p role="alert" className="review-detail-error">{error}</p>}<p>この商品はリストから移動しました。</p></>;
+}
+
+function Details({ product, groups, categories, error, onError: setError, onReload, onDelete, onDate }: PanelProps & {
+  product: ReviewProduct; error: string; onError: (message: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const { active, row, face } = product;

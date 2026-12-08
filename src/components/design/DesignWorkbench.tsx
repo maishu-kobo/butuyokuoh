@@ -52,7 +52,7 @@ export default function DesignWorkbench({budgetRevision,view,palette,appearance,
   const [notice,setNotice]=useState('');
   const listDisplay=management.sortBy;
   const [panelBusy,setPanelBusy]=useState(false);
-  const [productError,setProductError]=useState('');
+  const [opened,setOpened]=useState(0);
   const desktop=useDesktopWorkspace();
   const comparison=desktop.preview?<DesktopLayoutToggle value={desktop.layout} onChange={desktop.choose}/>:undefined;
   const isBudget=view==='plan';
@@ -86,13 +86,13 @@ export default function DesignWorkbench({budgetRevision,view,palette,appearance,
     if (panelBusy) return;
     const trigger=document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (!panel || !trigger?.closest('.review-sheet')) invoker.current=trigger;
-    setNotice('');setProductError('');setPanel(next);
+    setNotice('');setOpened(count=>count+1);setPanel(next);
   }
   useDesktopPageActions(()=>openPanel({kind:'add'}), panelBusy);
   function restoreFocus(target:HTMLElement|null) {
     requestAnimationFrame(()=>(target?.isConnected&&target.getClientRects().length ? target : frame.current)?.focus({preventScroll:true}));
   }
-  function closePanel() {setPanel(null);setPanelBusy(false);setProductError('');restoreFocus(invoker.current);}
+  function closePanel() {setPanel(null);setPanelBusy(false);restoreFocus(invoker.current);}
   function closeDate() {setDateItem(null);restoreFocus(dateInvoker.current);}
   function openDate(item:Item,trigger:HTMLButtonElement) {dateInvoker.current=trigger;setDateItem(item);}
   function openSearch() {
@@ -148,8 +148,7 @@ export default function DesignWorkbench({budgetRevision,view,palette,appearance,
         presentation={desktop.active?'aside':'modal'} toolbar={comparison} lockDismiss={panelBusy}>
         {panel.kind==='display'&&<ListDisplayOptions value={listDisplay} products={priorityOptions} onChange={management.onSortBy}
           priorities={management.priorities} onPriorities={management.onPriorities} visibleCount={visibleCount} onDone={closePanel}/>}
-        {panel.kind==='product' && (selected?<ProductDetails key={selected.key} product={selected} groups={groups} categories={categories} error={productError} onError={setProductError} onReload={reload} onDelete={onDelete} onDate={openDate}/>
-          :<>{productError && <p role="alert" className="review-detail-error">{productError}</p>}<p>この商品はリストから移動しました。</p></>)}
+        {panel.kind==='product' && <ProductDetails key={opened} product={selected} groups={groups} categories={categories} onReload={reload} onDelete={onDelete} onDate={openDate}/>}
         {panel.kind==='guide' && (selected?<GuideEditor key={selected.key} product={selected} products={products} onSavingChange={setPanelBusy} onSaved={async()=>{await reload();closePanel();setNotice('優先度・購入時期を保存しました');}}/>:<p>この商品はリストから移動しました。</p>)}
         {panel.kind==='menu' && <><div className="review-menu-list">
           {menu.map(({tab,label,Icon})=><Link href={designHref(view,tab)} key={tab} onClick={closePanel}><Icon size={19}/><span>{label}</span><ChevronRight size={15}/></Link>)}
