@@ -268,8 +268,12 @@ test('a partly failed group delete reloads only after every request ends, report
   expect(reloadedEarly).toBe(false);
   expect((await rows(page)).map(entry => entry.id)).toEqual([first.id]);
   expect((await rows(page)).map(entry => entry.id)).not.toContain(second.id);
-  await expect(detail.getByRole('listitem')).toHaveCount(1);
+  // 残った1店は単品の行に変わる。失敗の表示は残したまま、その行から続きを操作できる。
+  await expect(detail.getByText('この商品はリストから移動しました。')).toBeVisible();
   await page.unroute(`**/api/items/${first.id}`);
+  await press(detail, '商品と販売候補を閉じる');
+  await page.getByRole('button', {name: '読書灯 電球色の詳細', exact: true}).click();
+  await expect(detail.getByRole('alert')).toHaveCount(0);
   await press(detail, '削除');
   await expect(detail.getByText('この商品はリストから移動しました。')).toBeVisible();
   expect(await rows(page)).toEqual([]);

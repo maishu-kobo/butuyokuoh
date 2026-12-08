@@ -43,7 +43,7 @@ interface ItemCardProps {
   offerPriceRefresh?: boolean;
   shopCount?: number;
   shopTags?: readonly { label: string; source: string }[];
-  // 新UIの商品詳細に埋め込むとき。画像・商品名・店・価格・メモ・購入時期は詳細側が一度だけ出す。
+  // 新UIの商品詳細に埋め込むとき。画像・商品名・店・優先度・価格・メモ・購入時期は詳細側が一度だけ出す。
   embedded?: boolean;
 }
 
@@ -221,6 +221,9 @@ export default function ItemCard({ item, onUpdate, onDelete, categories = [], co
   const lastScrapedDate = item.last_scraped_at ? parseUtcDateTime(item.last_scraped_at) : null;
   const rakutenPrice = rakutenPriceCaption(item);
   const scrapeFailed = item.scrape_status === 'failed';
+  // 埋め込み時は、詳細側に無い情報があるときだけ情報欄を出す（優先度バッジだけの空段を作らない）。
+  const hasFacts = Boolean(item.is_demo_sample) || item.added_by_agent_token_id != null || !!rakutenPrice || !!item.totalLabel
+    || (item.quantity || 1) > 1 || priceChange !== 0 || !!lastScrapedDate || scrapeFailed || !!item.target_price;
 
   const sourceColors: Record<string, string> = {
     amazon: 'bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-200',
@@ -287,9 +290,9 @@ export default function ItemCard({ item, onUpdate, onDelete, categories = [], co
         )}
 
         {/* 情報 */}
-        <div className="agenda-item-copy flex-1 p-4 min-w-0">
-          <div className="flex items-center gap-2 mb-1 flex-wrap">
-            {embedded ? null : shopTags && shopTags.length > 0 ? shopTags.map((tag) => (
+        {(!embedded || hasFacts) && <div className="agenda-item-copy flex-1 p-4 min-w-0">
+          {!embedded && <div className="flex items-center gap-2 mb-1 flex-wrap">
+            {shopTags && shopTags.length > 0 ? shopTags.map((tag) => (
               <span key={tag.label} className={`text-xs px-2 py-0.5 rounded ${sourceBadgeClass(tag.source)}`}>
                 {tag.label}
               </span>
@@ -298,7 +301,7 @@ export default function ItemCard({ item, onUpdate, onDelete, categories = [], co
                 {storeLabel}
               </span>
             )}
-            {!embedded && item.category_name && item.category_color && (
+            {item.category_name && item.category_color && (
               <span
                 className="text-xs px-2 py-0.5 rounded"
                 style={{
@@ -322,7 +325,7 @@ export default function ItemCard({ item, onUpdate, onDelete, categories = [], co
               <Flag size={12} />
               {['', '最高', '高', '普通', '低', '最低'][item.priority]}
             </div>
-          </div>
+          </div>}
           {Boolean(item.is_demo_sample) && <span className="text-xs text-amber-700 dark:text-amber-300">デモ商品・参考価格</span>}
           {item.added_by_agent_token_id != null && (
             <span className="text-xs text-sky-700 dark:text-sky-300">エージェントが追加</span>
@@ -430,7 +433,7 @@ export default function ItemCard({ item, onUpdate, onDelete, categories = [], co
             <p className="mt-1 max-w-full text-sm text-gray-600 dark:text-gray-300 whitespace-pre-wrap break-words">{item.notes}</p>
           )}
           {info}
-        </div>
+        </div>}
       </div>
 
       {/* アクション */}

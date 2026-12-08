@@ -137,7 +137,15 @@ html.dark .design-review { --rv-on-accent: #2b211b; }
 .review-offers li small { color: var(--rv-muted); }
 .review-offers li .review-offer-note { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 2px; font-size: .72rem; color: var(--rv-muted); overflow-wrap: anywhere; }
 .review-offers li .review-offer-actions { justify-content: flex-end; }
+.review-detail-head small span { margin-left: 8px; padding-left: 8px; border-left: 1px solid var(--rv-line); }
+.review-detail-note small { display: block; font-size: .7rem; font-weight: 600; color: var(--rv-ink); }
+.review-detail-note + .review-detail-note { margin-top: 6px; }
+.review-offers li .review-offer-face { margin-left: 6px; padding: 1px 6px; border: 1px solid var(--rv-line); border-radius: 20px; font-size: .68rem; font-weight: 550; }
+.review-detail-error { margin-top: 10px; font-size: .8rem; color: #b42318; }
+html.dark .review-detail-error { color: #ffb4a8; }
+.review-target-note { margin-bottom: 6px; font-size: .75rem; line-height: 1.6; color: var(--rv-muted); }
 .review-item-actions { margin-top: 15px; }
+html.agenda .review-item-actions .agenda-item-copy > div:empty { display: none; }
 html.agenda .review-item-actions .agenda-item-embedded { border: 0; border-radius: 0; background: transparent; }
 html.agenda .review-item-actions .agenda-item-embedded > div { border-color: var(--rv-line); }
 html.agenda .review-item-actions .agenda-item-copy { padding: 0 0 8px; }
