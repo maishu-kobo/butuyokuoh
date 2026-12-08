@@ -54,18 +54,18 @@ async function fits(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBeTruthy();
 }
 // 写真から登録した商品と同じ形（origin = 'photo' の比較グループに2店舗）を作る。
-async function photoGroup(page: Page) {
-  const first = await item(page, '読書灯 電球色', {price: 3000});
-  // 安い方が代表の店になり、編集フォームとメモの対象になる。
-  const second = await item(page, '読書灯 昼白色', {price: 2500, notes: '写真から登録した確認用のメモ'});
+async function photoGroup(page: Page, {names = ['読書灯 電球色', '読書灯 昼白色'], stores = ['テスト店A', 'テスト店B'], firstNotes = ''} = {}) {
+  const first = await item(page, names[0], {price: 3000, ...(firstNotes ? {notes: firstNotes} : {})});
+  // 安い方が代表の店になり、価格推移・編集フォームの対象になる。
+  const second = await item(page, names[1], {price: 2500, notes: '写真から登録した確認用のメモ'});
   const group = await (await page.request.post('/api/comparison-groups', {headers, data: {name: '写真の読書灯'}})).json();
   for (const entry of [first, second]) {
     expect((await page.request.patch(`/api/items/${entry.id}`, {headers, data: {comparison_group_id: group.id}})).ok()).toBeTruthy();
   }
   const db = new Database(process.env.E2E_DB_PATH!);
   db.prepare("UPDATE comparison_groups SET origin = 'photo' WHERE id = ?").run(group.id);
-  db.prepare('UPDATE items SET source_name = ? WHERE id = ?').run('テスト店A', first.id);
-  db.prepare('UPDATE items SET source_name = ? WHERE id = ?').run('テスト店B', second.id);
+  db.prepare('UPDATE items SET source_name = ? WHERE id = ?').run(stores[0], first.id);
+  db.prepare('UPDATE items SET source_name = ? WHERE id = ?').run(stores[1], second.id);
   db.close();
   return {first, second, groupId: group.id as number};
 }
@@ -89,6 +89,12 @@ for (const screen of screens) {
     for (const action of ['価格推移', '編集', '購入済みにする', '削除']) {
       await expect(detail.getByRole('button', {name: action, exact: true})).toBeVisible();
     }
+    // 優先度は概要に一度だけ。販売候補と操作の間に、別カードの名残の空段を作らない。
+    await expect(detail.getByText('優先度 普通', {exact: true})).toHaveCount(1);
+    await expect(detail.getByText('普通', {exact: true})).toHaveCount(0);
+    const lastOffer = (await detail.getByRole('listitem').last().boundingBox())!;
+    const edit = (await detail.getByRole('button', {name: '編集', exact: true}).boundingBox())!;
+    expect(edit.y - (lastOffer.y + lastOffer.height)).toBeLessThanOrEqual(32);
     await fits(page);
     await page.screenshot({path: info.outputPath(`single-${screen.label}.png`), animations: 'disabled'});
     await detail.getByRole('button', {name: '編集', exact: true}).evaluate(element => element.scrollIntoView({block: 'center'}));
@@ -144,13 +150,21 @@ for (const screen of screens) {
     const groups = await (await page.request.get('/api/comparison-groups')).json();
     expect(groups.find((entry: {id: number}) => entry.id === groupId).budget_item_id).toBe(first.id);
 
+    // 予算に高い方の店を選んでも、価格推移と編集は従来どおり代表（最安）の店が対象。画面にもその店を示す。
+    await expect(detail.getByText('¥3,000', {exact: true}).first()).toBeVisible();
+    await expect(detail.getByRole('note')).toHaveText('価格推移と編集の対象は、代表の店「テスト店B」（¥2,500）です。');
+    await expect(shopB.getByText('代表', {exact: true})).toBeVisible();
+    await expect(shopA.getByText('代表', {exact: true})).toHaveCount(0);
+    await expect(detail.getByText('合計に含まない')).toHaveCount(0);
     const history = page.waitForResponse(response => /\/api\/items\/\d+\/price-history$/.test(response.url()));
     await press(detail, '価格推移');
-    expect([first.id, second.id]).toContain(Number((await history).url().match(/items\/(\d+)\//)![1]));
+    expect(Number((await history).url().match(/items\/(\d+)\//)![1])).toBe(second.id);
     await press(detail, '価格推移');
 
-    // 編集の優先度は、これまでどおり全店舗に届く。
+    // 編集フォームも代表の店の値。優先度は、これまでどおり全店舗に届く。
     await press(detail, '編集');
+    await expect(detail.getByPlaceholder('商品名', {exact: true})).toHaveValue('読書灯 昼白色');
+    await expect(detail.getByPlaceholder('価格', {exact: true})).toHaveValue('2500');
     await detail.getByRole('combobox').first().selectOption('1');
     await press(detail, '保存');
     await expect(detail.getByRole('button', {name: 'キャンセル', exact: true})).toHaveCount(0);
@@ -182,6 +196,84 @@ test('deleting from the photo group panel removes every shop of that product onl
   await press(detail, '削除');
   await expect(detail.getByText('この商品はリストから移動しました。')).toBeVisible();
   expect((await rows(page)).map(entry => entry.id)).toEqual([other.id]);
+});
+
+test('same-named shops stay distinguishable and both notes say which shop they belong to', async ({page}) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await member(page);
+  const {first, second} = await photoGroup(page, {
+    names: ['同じ名前の読書灯', '同じ名前の読書灯'], stores: ['テスト店', 'テスト店'], firstNotes: '高い方の店のメモ',
+  });
+  const detail = await openDetail(page, '写真の読書灯');
+  await press(detail, 'テスト店（¥3,000）を予算に使う');
+  await expect(detail.getByRole('button', {name: 'テスト店（¥3,000）を予算に使う', exact: true})).toHaveAttribute('aria-pressed', 'true');
+  await expect(detail.getByRole('note')).toHaveText('価格推移と編集の対象は、代表の店「テスト店」（¥2,500）です。');
+  const representative = detail.getByRole('listitem').filter({hasText: '代表'});
+  await expect(representative).toHaveCount(1);
+  await expect(representative.getByText('最安 ¥2,500', {exact: true})).toBeVisible();
+  // 予算の店と代表の店でメモが違うときは、どちらの店のメモかを添える。
+  await expect(detail.getByText('テスト店（¥3,000）のメモ', {exact: true})).toBeVisible();
+  await expect(detail.getByText('テスト店（¥2,500・代表）のメモ', {exact: true})).toBeVisible();
+  const history = page.waitForResponse(response => /\/api\/items\/\d+\/price-history$/.test(response.url()));
+  await press(detail, '価格推移');
+  expect(Number((await history).url().match(/items\/(\d+)\//)![1])).toBe(second.id);
+  await press(detail, 'テスト店（¥3,000）で購入済みにする');
+  await expect(detail.getByRole('listitem').filter({hasText: '¥3,000'}).getByText('購入済み', {exact: true})).toBeVisible();
+  expect(await purchasedIds(page)).toEqual([first.id]);
+  expect(errors).toEqual([]);
+});
+
+for (const failure of ['network', 'http'] as const) {
+  test(`a failed shop purchase (${failure}) is reported in the panel and can be retried`, async ({page}) => {
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await member(page);
+    const {first} = await photoGroup(page);
+    const detail = await openDetail(page, '写真の読書灯');
+    await page.route(`**/api/items/${first.id}`, route => route.request().method() !== 'PATCH' ? route.continue()
+      : failure === 'network' ? route.abort() : route.fulfill({status: 500, json: {error: 'テスト用の失敗'}}));
+    await press(detail, 'テスト店Aで購入済みにする');
+    await expect(detail.getByRole('alert')).toHaveText('購入済みにできませんでした。もう一度お試しください。');
+    expect(await purchasedIds(page)).toEqual([]);
+    await page.unroute(`**/api/items/${first.id}`);
+    await press(detail, 'テスト店Aで購入済みにする');
+    await expect(detail.getByRole('listitem').filter({hasText: 'テスト店A'}).getByText('購入済み', {exact: true})).toBeVisible();
+    await expect(detail.getByRole('alert')).toHaveCount(0);
+    expect(await purchasedIds(page)).toEqual([first.id]);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('a partly failed group delete reloads only after every request ends, reports the rest and can be retried', async ({page}) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await member(page);
+  const {first, second} = await photoGroup(page);
+  const detail = await openDetail(page, '写真の読書灯');
+  let slowEnded = false;
+  let reloadedEarly = false;
+  // 片方の店を遅らせてから切断し、もう一方は成功させる。
+  await page.route(`**/api/items/${first.id}`, async route => {
+    if (route.request().method() !== 'DELETE') return route.continue();
+    await new Promise(resolve => setTimeout(resolve, 600));
+    slowEnded = true;
+    await route.abort();
+  });
+  page.on('request', request => {
+    if (request.method() === 'GET' && /\/api\/items(\?|$)/.test(request.url()) && !slowEnded) reloadedEarly = true;
+  });
+  await press(detail, '削除');
+  await expect(detail.getByRole('alert')).toHaveText('2件のうち1件を削除できませんでした。残りをもう一度お試しください。');
+  expect(reloadedEarly).toBe(false);
+  expect((await rows(page)).map(entry => entry.id)).toEqual([first.id]);
+  expect((await rows(page)).map(entry => entry.id)).not.toContain(second.id);
+  await expect(detail.getByRole('listitem')).toHaveCount(1);
+  await page.unroute(`**/api/items/${first.id}`);
+  await press(detail, '削除');
+  await expect(detail.getByText('この商品はリストから移動しました。')).toBeVisible();
+  expect(await rows(page)).toEqual([]);
+  expect(errors).toEqual([]);
 });
 
 test('the legacy card still shows its own image, name, notes and actions', async ({page}) => {
