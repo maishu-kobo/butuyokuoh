@@ -280,6 +280,40 @@ test('a partly failed group delete reloads only after every request ends, report
   expect(errors).toEqual([]);
 });
 
+test('a failure that arrives after switching products stays out of the other product and of a reopened panel', async ({page}) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.setViewportSize({width: 1440, height: 900});
+  await member(page);
+  await item(page, '別の商品');
+  const {first} = await photoGroup(page);
+  const detail = await openDetail(page, '写真の読書灯');
+  let release: () => void = () => {};
+  const held = new Promise<void>(resolve => {release = resolve;});
+  await page.route(`**/api/items/${first.id}`, async route => {
+    if (route.request().method() !== 'PATCH') return route.continue();
+    await held;
+    await route.fulfill({status: 500, json: {error: 'テスト用の失敗'}});
+  });
+  const sent = page.waitForRequest(request => request.method() === 'PATCH' && request.url().endsWith(`/api/items/${first.id}`));
+  await press(detail, 'テスト店Aで購入済みにする');
+  await sent;
+  // 保留中に、PCでは開いたまま別の商品へ切り替えられる。
+  await page.getByRole('button', {name: '別の商品の詳細', exact: true}).click();
+  await expect(detail.getByRole('heading', {name: '別の商品', exact: true})).toBeVisible();
+  const reloaded = page.waitForResponse(response => response.request().method() === 'GET' && /\/api\/items(\?|$)/.test(response.url()));
+  release();
+  await reloaded;
+  await expect(detail.getByRole('heading', {name: '別の商品', exact: true})).toBeVisible();
+  await expect(detail.getByRole('alert')).toHaveCount(0);
+  // 元の商品を開き直しても、閉じた後に届いた古い失敗は出さない。
+  await page.getByRole('button', {name: '写真の読書灯の詳細', exact: true}).click();
+  await expect(detail.getByRole('heading', {name: '写真の読書灯', exact: true})).toBeVisible();
+  await expect(detail.getByRole('alert')).toHaveCount(0);
+  expect(await purchasedIds(page)).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 test('the legacy card still shows its own image, name, notes and actions', async ({page}) => {
   await member(page);
   const name = '旧表示を確認する傘';
