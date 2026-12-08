@@ -17,7 +17,7 @@ html.dark .design-review { --rv-on-accent: #2b211b; }
 .review-page-title, .review-original, .review-concept-label, .review-concept-label > span, .review-concept-label a,
 .review-brand, .review-app-bar, .review-app-bar > div, .review-detail-date, .review-search label,
 .review-offers li > div, .review-offers li a, .review-offers li button, .review-notice, .review-empty-image,
-.review-offer-heading, .review-menu-list :is(a,button), .review-sheet > header, .review-full-detail summary { display: flex; align-items: center; }
+.review-offer-heading, .review-menu-list :is(a,button), .review-sheet > header { display: flex; align-items: center; }
 .review-toolbar a { text-decoration: none; }
 .review-page-title { gap: 10px; }
 .review-page-title svg { color: var(--rv-accent); }
@@ -135,9 +135,14 @@ html.dark .design-review { --rv-on-accent: #2b211b; }
 .review-offers li button { border: 1px solid var(--rv-line); padding: 3px 9px; border-radius: 20px; }
 .review-offers li button[aria-pressed=true] { background: var(--rv-soft); border-color: var(--rv-accent); }
 .review-offers li small { color: var(--rv-muted); }
-.review-full-detail { margin-top: 15px; }
-.review-full-detail summary { cursor: pointer; min-height: 44px; justify-content: space-between; gap: 8px; color: var(--rv-ink); font-size: .84rem; font-weight: 600; }
-.review-full-detail[open] summary { margin-bottom: 8px; }
+.review-offers li .review-offer-note { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 2px; font-size: .72rem; color: var(--rv-muted); overflow-wrap: anywhere; }
+.review-offers li .review-offer-actions { justify-content: flex-end; }
+.review-item-actions { margin-top: 15px; }
+html.agenda .review-item-actions .agenda-item-embedded { border: 0; border-radius: 0; background: transparent; }
+html.agenda .review-item-actions .agenda-item-embedded > div { border-color: var(--rv-line); }
+html.agenda .review-item-actions .agenda-item-copy { padding: 0 0 8px; }
+html.agenda .review-item-actions .agenda-item-actions { padding-inline: 0; background: transparent; }
+html.agenda .review-item-actions .agenda-item-actions > div:first-child { gap: 14px; }
 .review-camera.agenda-add { padding: 0; max-width: 100%; }
 .review-camera .ap-photo-layout { display: flex; flex-direction: column; gap: 16px; }
 .review-camera .ap-photo-layout > section { width: 100%; }

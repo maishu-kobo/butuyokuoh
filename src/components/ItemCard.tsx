@@ -43,6 +43,8 @@ interface ItemCardProps {
   offerPriceRefresh?: boolean;
   shopCount?: number;
   shopTags?: readonly { label: string; source: string }[];
+  // 新UIの商品詳細に埋め込むとき。画像・商品名・店・価格・メモ・購入時期は詳細側が一度だけ出す。
+  embedded?: boolean;
 }
 
 const SEVERAL_SHOPS_PURCHASE = 'ショップが複数あります。ショップ一覧から購入したショップを選んで購入済みにしてください';
@@ -50,7 +52,7 @@ const SEVERAL_SHOPS_PURCHASE = 'ショップが複数あります。ショップ
 // アクションバー（light: gray-50 / dark: slate-700）の上で、通常・hover・focus が 4.5:1 を超える一色ずつ。
 const auxiliaryActionClass = 'text-gray-600 hover:text-blue-700 focus:text-blue-700 dark:text-gray-300 dark:hover:text-blue-300 dark:focus:text-blue-300';
 
-export default function ItemCard({ item, onUpdate, onDelete, categories = [], comparisonGroups = [], isLowestPrice = false, heading, extra, info, displayImageUrl, groupMemberIds, offerPriceRefresh = true, shopCount, shopTags }: ItemCardProps) {
+export default function ItemCard({ item, onUpdate, onDelete, categories = [], comparisonGroups = [], isLowestPrice = false, heading, extra, info, displayImageUrl, groupMemberIds, offerPriceRefresh = true, shopCount, shopTags, embedded = false }: ItemCardProps) {
   const { isGuest } = useAuth();
   const [unavailableCatalogImage, setUnavailableCatalogImage] = useState<string | null>(null);
   const [showChart, setShowChart] = useState(false);
@@ -265,10 +267,10 @@ export default function ItemCard({ item, onUpdate, onDelete, categories = [], co
   );
 
   return (
-    <div className="agenda-item bg-white dark:bg-slate-800 rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-shadow">
-      <div className="agenda-item-body flex">
+    <div className={embedded ? 'agenda-item agenda-item-embedded' : 'agenda-item bg-white dark:bg-slate-800 rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-shadow'}>
+      <div className={embedded ? 'flex' : 'agenda-item-body flex'}>
         {/* 画像（商品URLがあるときだけリンク。ドラッグハンドル・操作バーとは別領域） */}
-        {productUrl ? (
+        {embedded ? null : productUrl ? (
           <a
             href={productUrl}
             target="_blank"
@@ -287,7 +289,7 @@ export default function ItemCard({ item, onUpdate, onDelete, categories = [], co
         {/* 情報 */}
         <div className="agenda-item-copy flex-1 p-4 min-w-0">
           <div className="flex items-center gap-2 mb-1 flex-wrap">
-            {shopTags && shopTags.length > 0 ? shopTags.map((tag) => (
+            {embedded ? null : shopTags && shopTags.length > 0 ? shopTags.map((tag) => (
               <span key={tag.label} className={`text-xs px-2 py-0.5 rounded ${sourceBadgeClass(tag.source)}`}>
                 {tag.label}
               </span>
@@ -296,7 +298,7 @@ export default function ItemCard({ item, onUpdate, onDelete, categories = [], co
                 {storeLabel}
               </span>
             )}
-            {item.category_name && item.category_color && (
+            {!embedded && item.category_name && item.category_color && (
               <span
                 className="text-xs px-2 py-0.5 rounded"
                 style={{
@@ -325,7 +327,7 @@ export default function ItemCard({ item, onUpdate, onDelete, categories = [], co
           {item.added_by_agent_token_id != null && (
             <span className="text-xs text-sky-700 dark:text-sky-300">エージェントが追加</span>
           )}
-          <h3 className="font-semibold text-gray-900 dark:text-gray-100 line-clamp-2">
+          {!embedded && <h3 className="font-semibold text-gray-900 dark:text-gray-100 line-clamp-2">
             {productUrl ? (
               <a
                 href={productUrl}
@@ -338,8 +340,8 @@ export default function ItemCard({ item, onUpdate, onDelete, categories = [], co
             ) : (
               productTitle
             )}
-          </h3>
-          {openStoreLabel && productUrl && (
+          </h3>}
+          {!embedded && openStoreLabel && productUrl && (
             <a
               href={productUrl}
               target="_blank"
@@ -352,9 +354,9 @@ export default function ItemCard({ item, onUpdate, onDelete, categories = [], co
           )}
 
           <div className="mt-2 flex items-baseline gap-2 flex-wrap">
-            <span className={`text-xl font-bold ${isLowestPrice ? 'text-green-600' : 'text-gray-900 dark:text-gray-100'}`}>
+            {!embedded && <span className={`text-xl font-bold ${isLowestPrice ? 'text-green-600' : 'text-gray-900 dark:text-gray-100'}`}>
               ¥{item.current_price?.toLocaleString() || '---'}
-            </span>
+            </span>}
             {rakutenPrice && (
               <span className="basis-full text-xs text-gray-400 dark:text-gray-500">
                 更新 {rakutenPrice.fetchedAt}。{rakutenPrice.note}{' '}
@@ -368,14 +370,16 @@ export default function ItemCard({ item, onUpdate, onDelete, categories = [], co
                 {item.totalLabel}
               </span>
             )}
-            {isLowestPrice && (
+            {!embedded && isLowestPrice && (
               <span className="text-xs px-2 py-0.5 bg-green-100 text-green-700 rounded-full font-medium">
                 🏷️ 最安
               </span>
             )}
             {(item.quantity || 1) > 1 && (
               <span className="text-sm text-gray-600 dark:text-gray-300">
+                {embedded ? <>単価 ¥{item.current_price?.toLocaleString() || '---'} × {item.quantity}</> : <>
                 × {item.quantity} = ¥{((item.current_price || 0) * (item.quantity || 1)).toLocaleString()}
+                </>}
               </span>
             )}
             {priceChange !== 0 && (
@@ -408,7 +412,7 @@ export default function ItemCard({ item, onUpdate, onDelete, categories = [], co
           )}
 
           <div className="mt-1 flex flex-wrap gap-3 text-sm text-gray-600 dark:text-gray-300">
-            {item.planned_purchase_date && (
+            {!embedded && item.planned_purchase_date && (
               <span className="flex items-center gap-1">
                 <Calendar size={14} />
                 購入予定: {item.planned_purchase_date}
@@ -421,7 +425,7 @@ export default function ItemCard({ item, onUpdate, onDelete, categories = [], co
             )}
           </div>
 
-          {item.notes && (
+          {!embedded && item.notes && (
             // 1行に切ると保存済みのメモがカードで読めない。幅で折り返して全文を出す。
             <p className="mt-1 max-w-full text-sm text-gray-600 dark:text-gray-300 whitespace-pre-wrap break-words">{item.notes}</p>
           )}
@@ -467,7 +471,7 @@ export default function ItemCard({ item, onUpdate, onDelete, categories = [], co
           </button>
         </div>
         <div className="flex gap-2">
-          {purchaseLocked ? (
+          {purchaseLocked ? embedded ? null : (
             <span className="relative group">
               <button
                 type="button"
