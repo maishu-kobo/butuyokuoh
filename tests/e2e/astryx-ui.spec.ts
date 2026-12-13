@@ -328,7 +328,6 @@ test('spending refresh waits for deletion and sees changes from another tab when
   await expect(page.getByRole('heading', {name: '出費予定', exact: true})).toBeVisible();
   await page.getByRole('button', {name: '削除する商品の詳細'}).click();
   const detail = page.getByRole('dialog', {name: '商品と販売候補'});
-  await detail.locator('summary').filter({hasText: '編集・価格履歴・購入済み操作'}).click();
   let release: () => void = () => {};
   const pending = new Promise<void>(resolve => {release = resolve;});
   await page.route(`**/api/items/${gone.id}`, async route => {

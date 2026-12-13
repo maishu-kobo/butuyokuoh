@@ -59,8 +59,8 @@ test('members cannot save a javascript or other non-http url', async () => {
   const stored = database.prepare('SELECT url FROM items WHERE id = ?').get(existing.lastInsertRowid) as { url: string };
   assert.equal(stored.url, 'https://example.com/keep');
 
-  const { generateToken } = await import('../src/lib/auth');
-  const token = generateToken(owner as never);
+  const { createAgentToken } = await import('../src/lib/agent-token');
+  const { token } = createAgentToken(owner.id, { name: 'extension', scopes: ['extension'] });
   const extension = await call(extensionAdd, 'POST', '/api/extension-add', {
     token,
     item: { name: '拡張', url: 'javascript:alert(1)', price: 100, imageUrl: null, priority: 3, categoryId: null },
