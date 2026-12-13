@@ -48,8 +48,8 @@ test('extension add restores a trashed url instead of rejecting', async () => {
     INSERT INTO items (user_id, name, url, deleted_at) VALUES (?, '古い本', 'https://www.amazon.co.jp/dp/B00TESTITEM', datetime('now'))
   `).run(member.id);
   const itemId = Number(inserted.lastInsertRowid);
-  const { generateToken } = await import('../src/lib/auth');
-  const token = generateToken(member as never);
+  const { createAgentToken } = await import('../src/lib/agent-token');
+  const { token } = createAgentToken(member.id, { name: 'extension', scopes: ['extension'] });
   const response = await call('../src/app/api/extension-add/route.ts', 'POST', '/api/extension-add', {
     token,
     item: { name: '古い本', url: 'https://www.amazon.co.jp/dp/B00TESTITEM', price: 100, imageUrl: null, priority: 3, categoryId: null },
