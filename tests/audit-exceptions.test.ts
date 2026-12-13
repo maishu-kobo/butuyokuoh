@@ -61,10 +61,11 @@ test('the tree does not vendor braces or depend on it directly', () => {
   assert.equal(packageJson.engines.node, '>=22.12.0');
   assert.equal(packageJson.dependencies.braces, undefined);
   assert.equal(packageJson.devDependencies.braces, undefined);
-  // #297 permits only this registry release for the parser's modern API.
+  // #297 permits only one pinned registry release for the parser's modern API.
+  // #463 moved the pin to the patched 11.0.8 for the high audit gate.
   // Keep rejecting braces/vendor substitutions and broad minimatch overrides.
   assert.deepEqual(packageJson.overrides, {
-    '@typescript-eslint/typescript-estree': { minimatch: '11.0.3' },
+    '@typescript-eslint/typescript-estree': { minimatch: '11.0.8' },
   });
 
   const deployment = readFileSync(join(root, 'docs', 'deployment.md'), 'utf8');

@@ -250,8 +250,8 @@ test('POST /api/items and extension-import treat dirty stored URLs as duplicates
     port.installProductFetchPort(null);
   }
 
-  const { generateToken } = await import('../src/lib/auth');
-  const token = generateToken(member as never);
+  const { createAgentToken } = await import('../src/lib/agent-token');
+  const { token } = createAgentToken(member.id, { name: 'extension', scopes: ['extension'] });
   const imported = await call(extensionImport, 'POST', '/api/extension-import', {
     token,
     source: 'amazon',
@@ -275,8 +275,8 @@ test('extension-add rate limit message differs for members; popup timeout and ve
   port.installProductFetchPort(regressionFetchPort());
   try {
     const member = await createMember('ext-rate');
-    const { generateToken } = await import('../src/lib/auth');
-    const token = generateToken(member as never);
+    const { createAgentToken } = await import('../src/lib/agent-token');
+    const { token } = createAgentToken(member.id, { name: 'extension', scopes: ['extension'] });
     const first = await call(extensionAdd, 'POST', '/api/extension-add', {
       token,
       item: {
@@ -420,8 +420,8 @@ test('extension-add stores server-fetched price and image, ignores client values
   port.installProductFetchPort(regressionFetchPort());
   try {
     const member = await createMember('ext-safe');
-    const { generateToken } = await import('../src/lib/auth');
-    const token = generateToken(member as never);
+    const { createAgentToken } = await import('../src/lib/agent-token');
+    const { token } = createAgentToken(member.id, { name: 'extension', scopes: ['extension'] });
     const database = await db();
 
     const dirty = `${AMAZON_PRODUCT_URL}/ref=sr_1_1?tag=affiliate-22&utm_medium=email`;
@@ -490,8 +490,8 @@ test('extension-add stores server-fetched price and image, ignores client values
 
 test('extension-import never stores client price or image; sanitizes url/name and leaves media empty', async () => {
   const member = await createMember('ext-import-safe');
-  const { generateToken } = await import('../src/lib/auth');
-  const token = generateToken(member as never);
+  const { createAgentToken } = await import('../src/lib/agent-token');
+  const { token } = createAgentToken(member.id, { name: 'extension', scopes: ['extension'] });
   const database = await db();
 
   const dirtyAmazon = `${AMAZON_PRODUCT_URL}/ref=sr_1_1?tag=import-22&utm_medium=email`;

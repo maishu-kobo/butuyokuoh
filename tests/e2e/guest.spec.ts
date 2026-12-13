@@ -208,7 +208,11 @@ test('category and comparison-group mutations keep ownership and quotas', async 
     const category = connection.prepare('SELECT id FROM categories WHERE user_id = ? LIMIT 1').get(g.user.id) as {id:number};
     connection.close();
     const member = await b.post('/api/auth/register',{data:{email:`ext-${Date.now()}@example.test`,password:'test-password'}});
-    const {token} = await member.json();
+    expect(member.ok()).toBe(true);
+    // 拡張 API は extension 権限のトークンで呼ぶ。古いログイン用 JWT の移行期間は終わっている（#271）。
+    const issued = await b.post('/api/agent-tokens',{data:{name:'guest-e2e-extension',scopes:['extension'],expiresInDays:1}});
+    expect(issued.status()).toBe(201);
+    const {token} = await issued.json();
     expect((await b.post('/api/extension-add',{data:{token,item:{name:'cross',url:'https://example.test',price:100,imageUrl:null,priority:3,categoryId:String(category.id)}}})).status()).toBe(400);
   } finally { await a.dispose(); await b.dispose(); }
 });
