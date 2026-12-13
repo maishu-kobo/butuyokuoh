@@ -182,7 +182,22 @@ async function sessionUserId(token: string) {
   return body?.user?.id;
 }
 
-test('ログアウトすると古いログイン情報は拒否され、データは残る', () => serial(async () => {
+// 拡張 API が古いログイン用 JWT を受け付けるのは移行期間中だけ（#271）。
+// JWT 固有の挙動を見るテストの中だけで期間を明示し、終わったら元に戻す。
+const LEGACY_JWT_WINDOW_OPEN_UNTIL = '2099-01-01T00:00:00.000Z';
+
+async function withLegacyExtensionJwtWindow(run: () => Promise<void>): Promise<void> {
+  const previous = process.env.EXTENSION_LEGACY_JWT_UNTIL;
+  process.env.EXTENSION_LEGACY_JWT_UNTIL = LEGACY_JWT_WINDOW_OPEN_UNTIL;
+  try {
+    await run();
+  } finally {
+    if (previous === undefined) delete process.env.EXTENSION_LEGACY_JWT_UNTIL;
+    else process.env.EXTENSION_LEGACY_JWT_UNTIL = previous;
+  }
+}
+
+test('ログアウトすると古いログイン情報は拒否され、データは残る', () => serial(() => withLegacyExtensionJwtWindow(async () => {
   await resetAuth();
   const jar = await memberCookieJar();
   const owner = await register('Logout-Owner@Example.TEST');
@@ -241,6 +256,8 @@ test('ログアウトすると古いログイン情報は拒否され、デー�
     headers: { authorization: `Bearer ${ownerToken}` },
   }));
   assert.equal(read.status, 401);
+  // 移行期間の終了ではなく、ログアウトによる失効で拒否されている。
+  assert.equal((await read.json() as { code?: string }).code, 'EXTENSION_TOKEN_INVALID');
   const { POST: addItem } = await import('../src/app/api/extension-add/route');
   const write = await addItem(new NextRequest('http://127.0.0.1/api/extension-add', {
     method: 'POST',
@@ -286,7 +303,7 @@ test('ログアウトすると古いログイン情報は拒否され、デー�
   const renewedSession = await sessionToken(owner.user.id, owner.user.email, generation);
   assert.equal(await sessionUserId(renewedSession), String(owner.user.id));
   assert.equal(await sessionUserId(previousSession), undefined);
-}));
+})));
 
 async function postLogout(origin: string | null) {
   const { POST } = await import(logoutPath);
