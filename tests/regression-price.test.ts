@@ -177,8 +177,8 @@ test('extension add and import keep ownership, source, and an already active url
   const foreignCategory = await call('../src/app/api/categories/route.ts', 'POST', '/api/categories', { name: '他人の棚' });
   await setTestUser(member);
   const ownCategory = await call('../src/app/api/categories/route.ts', 'POST', '/api/categories', { name: '自分の棚' });
-  const { generateToken } = await import('../src/lib/auth');
-  const token = generateToken(member as never);
+  const { createAgentToken } = await import('../src/lib/agent-token');
+  const { token } = createAgentToken(member.id, { name: 'extension', scopes: ['extension'] });
   const database = await db();
 
   assert.equal((await call(extensionAdd, 'POST', '/api/extension-add', { item: { name: 'x', url: 'https://example.test/x' } })).status, 401);

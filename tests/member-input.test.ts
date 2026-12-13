@@ -157,8 +157,8 @@ test('member APIs reject invalid type, length, and range and keep valid writes',
   assert.equal(malformedPreview.status, 400);
   assert.equal((malformedPreview.json as { error: string }).error, '無効なURL形式です');
 
-  const { generateToken } = await import('../src/lib/auth');
-  const token = generateToken(owner as never);
+  const { createAgentToken } = await import('../src/lib/agent-token');
+  const { token } = createAgentToken(owner.id, { name: 'extension', scopes: ['extension'] });
   const port = await import('../src/lib/product-fetch-port');
   // 店への実接続を避け、取得失敗を即返す。
   port.installProductFetchPort({ lookup: () => undefined });
